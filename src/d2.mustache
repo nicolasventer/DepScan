@@ -1,0 +1,90 @@
+# {{commandLine}}
+# basePath: {{basePath}}
+# detectedLanguage: {{detectedLanguage}}
+
+classes: {
+  forbidden: {
+    style: {
+      stroke: "red"
+    }
+  }
+  unspecified: {
+    style: {
+      stroke: "orange"
+      fill: "orange"
+    }
+  }
+  unresolved: {
+    style: {
+      stroke: "gray"
+      fill: "gray"
+    }
+  }
+}
+vars: {
+  d2-legend: {
+    a: {
+      label: Specified
+    }
+    b: Unspecified {
+      label: Unspecified
+      class: unspecified
+    }
+    c: Unresolved {
+      label: Unresolved
+      class: unresolved
+    }
+    a -> b: Allowed
+    a -> b: Forbidden {
+      class: forbidden
+    }
+    a -> b: Unresolved {
+      class: unresolved
+    }
+  }
+  d2-config: {
+    layout-engine: {{algoD2}}
+  }
+}
+
+# specified importer list:
+
+# files:
+{{# groupPathList }}\
+{{ . }}
+{{/ groupPathList }}
+
+# allowed:
+{{# referenceAllowedImportPathListList }}\
+{{ filePath }} -> {{ importPath }}
+{{/ referenceAllowedImportPathListList }}
+
+# forbidden:
+{{# forbiddenImportPathListList }}\
+{{ filePath }}: {{ fileName }} {tooltip: part of "{{ allowGroup }}", can include: "{{ allowGroupPathListString }}"}
+{{# importEdgeList }}\
+{{ filePath }} -> {{ importPath }}: {class: forbidden}
+{{/ importEdgeList }}\
+{{/ forbiddenImportPathListList }}
+
+# unresolved:
+{{# unresolvedFileList }}\
+{{ . }}.class: unresolved
+{{/ unresolvedFileList }}\
+{{# unresolvedImportPathListList }}\
+{{ filePath }} -> {{ importPath }}: {class: unresolved}
+{{/ unresolvedImportPathListList }}\
+{{# hasUnspecified }}
+
+# unspecified importer list:
+
+# files:
+{{# unspecifiedFileList }}\
+{{ . }}.class: unspecified
+{{/ unspecifiedFileList }}
+
+# resolved:
+{{# unspecifiedImportPathListList }}\
+{{ filePath }} -> {{ importPath }}
+{{/ unspecifiedImportPathListList }}\
+{{/ hasUnspecified }}

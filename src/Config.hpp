@@ -1,178 +1,74 @@
 #pragma once
 
-#include "Glob.hpp"
-#include "ILanguage.hpp"
-#include "LanguageFactory.hpp"
-#include "utils/file.hpp"
-#include "utils/str.hpp"
+#include "RelaxedAllowMap.hpp"
+#include "yyjsonWrap/yyjsonWrap.hpp"
 #include <cstddef>
 #include <filesystem>
-#include <iostream>
 #include <map>
-#include <memory>
 #include <string>
 #include <vector>
 
-namespace fs = std::filesystem;
-
+// DepScan runtime configuration.
+// Public fields; set only via parseArgs.
 struct Config
 {
-	std::vector<Glob> scanGlobList;
-	std::vector<Glob> excludeScanGlobList;
-	std::vector<Glob> forceIncludeScanGlobList;
-	std::vector<fs::path> resolutionIncludePathList;
-	std::map<Glob, size_t> allowedIncludeIndexMap;			   // from -> index of allowedIncludeGlobListList
-	std::vector<std::vector<Glob>> allowedIncludeGlobListList; // list of allowed include lists
-	std::vector<fs::path> outputPathList;					   // empty implies stdout
-	std::vector<Glob> groupGlobList;
+	// scan globs (positional arguments)
+	std::vector<std::string> scanGlobList;
+	// globs excluded from scanning (e.g. vendored libraries)
+	std::vector<std::string> excludeScanGlobList;
+	// globs force-included despite an exclude
+	std::vector<std::string> forceIncludeScanGlobList;
+	// extra include paths for import resolution (like -I)
+	std::vector<std::filesystem::path> resolutionIncludePathList;
+	// allowed import rules: source glob -> target globs
+	std::map<std::string, std::vector<std::string>> allowImportListMap;
+	// globs used to group files in output
+	std::vector<std::string> groupGlobList;
+	// output file paths (empty means stdout)
+	std::vector<std::filesystem::path> outputPathList;
 
-	std::vector<std::string> commandLine;
-	std::string language = "cpp";
+	// language to scan: auto, cpp, typescript, ... (default: auto)
+	std::string language = "auto";
+	// D2 layout algorithm: dagre, elk, or tala (default: dagre)
+	std::string algoD2 = "dagre";
 
-	bool bKeepStdInOutput = false;	   // default: false
-	bool bUseJsonForStdOutput = false; // default: D2 lang
-	bool bBrotherLinks = false;		   // default: false
-	bool bGroupSourceHeader = false;   // default: false
-	bool bExcludeUnresolved = false;   // default: false
-	bool bExcludeForbidden = false;	   // default: false
-	bool bExcludeUnspecified = false;  // default: false
+	// include standard-library imports in output (default: false)
+	bool bKeepStdInOutput = false;
+	// write JSON to stdout instead of D2 (default: false)
+	bool bUseJsonForStdOutput = false;
+	// link only between files in the same folder (default: false)
+	bool bBrotherLinks = false;
+	// merge source with its companion header in output (default: false).
+	// e.g. .cpp with .hpp, or .tsx with .module.css -- same basename, different extension
+	bool bGroupSourceHeader = false;
+	// omit unresolved imports from output (default: false).
+	// use only when unresolved imports are expected and harmless
+	bool bExcludeUnresolved = false;
+	// print help and exit (default: false)
 	bool bHelp = false;
 
-	std::shared_ptr<ILanguage> languageImpl;
+	// parse argv into this config; return false on error
+	bool parseArgs(size_t argc, char* argv[]);
 
-	[[nodiscard]] const std::vector<Glob>* getAllowedToList(const fs::path& importerPath) const
-	{
-		const auto segmentList = utils::file::toSegmentList(importerPath);
-		for (const auto& [from, index] : allowedIncludeIndexMap)
-			if (from.bMatch(segmentList)) return &allowedIncludeGlobListList[index];
-		return nullptr;
-	}
+	// print usage text to stderr
+	static void usage(const char* prog);
 
-	[[nodiscard]] const Glob* getAllowedToGlob(const fs::path& importerPath) const
-	{
-		const auto segmentList = utils::file::toSegmentList(importerPath);
-		for (const auto& [from, index] : allowedIncludeIndexMap)
-			if (from.bMatch(segmentList)) return &from;
-		return nullptr;
-	}
+	// true when the file should be scanned (force-include, or matched by a scan glob and not excluded)
+	[[nodiscard]] bool bFileShouldBeScanned(const std::filesystem::path& filePath) const;
 
-	bool parseArgs(size_t argc, char* argv[])
-	{
-		commandLine.assign(argv, argv + argc);
-		std::vector<std::string> argList(argc);
-		for (size_t i = 0; i < argc; ++i) argList[i] = utils::str::toLower(utils::str::removeQuotes(argv[i]));
-		for (size_t i = 1; i < argc; ++i)
-		{
-			const std::string& a = argList[i];
-			if (a == "-i" && i + 1 < argc)
-			{
-				std::string& path = argList[++i];
-				if (path.back() == '/') path.pop_back();
-				resolutionIncludePathList.emplace_back(path);
-			}
-			else if (a == "-e" && i + 1 < argc)
-			{
-				const std::string& path = argList[++i];
-				// if (path.back() == '/') path.pop_back(); // trailing slash must be preserved
-				if (path.front() == '!') forceIncludeScanGlobList.emplace_back(path.substr(1));
-				else excludeScanGlobList.emplace_back(path);
-			}
-			else if ((a == "-a" || a == "--allowed") && i + 2 < argc)
-			{
-				const std::string& fromStr = argList[++i];
-				const std::string& toStr = argList[++i];
-				// if (!fromStr.empty() && fromStr.back() == '/') fromStr.pop_back(); // trailing slash must be preserved
-				// if (!toStr.empty() && toStr.back() == '/') toStr.pop_back(); // trailing slash must be preserved
-				const Glob fromGlob(fromStr);
-				if (allowedIncludeIndexMap.find(fromGlob) == allowedIncludeIndexMap.end())
-				{
-					allowedIncludeIndexMap[fromGlob] = allowedIncludeGlobListList.size();
-					allowedIncludeGlobListList.emplace_back();
-				}
-				allowedIncludeGlobListList[allowedIncludeIndexMap[fromGlob]].emplace_back(toStr);
-			}
-			else if (a == "-o" && i + 1 < argc) outputPathList.emplace_back(argList[++i]);
-			else if (a == "--std") bKeepStdInOutput = true;
-			else if (a == "--json") bUseJsonForStdOutput = true;
-			else if (a == "--brother-links") bBrotherLinks = true;
-			else if (a == "--group-source-header") bGroupSourceHeader = true;
-			else if (a == "--exclude-unresolved") bExcludeUnresolved = true;
-			else if (a == "--exclude-forbidden") bExcludeForbidden = true;
-			else if (a == "--exclude-unspecified") bExcludeUnspecified = true;
-			else if ((a == "-g" || a == "--group") && i + 1 < argc)
-			{
-				const std::string& path = argList[++i];
-				// if (path.back() == '/') path.pop_back(); // trailing slash must be preserved
-				groupGlobList.emplace_back(path);
-			}
-			else if (a == "--lang" && i + 1 < argc)
-			{
-				language = argList[++i];
-			}
-			else if (a == "-h" || a == "--help")
-			{
-				bHelp = true;
-				return false;
-			}
-			else if (!a.empty() && a[0] == '-')
-			{
-				std::cerr << "Error with option: " << a << "\n";
-				return false;
-			}
-			else scanGlobList.emplace_back(a);
-		}
-		if (scanGlobList.empty())
-		{
-			std::cerr << "Error: no scan paths provided\n";
-			return false;
-		}
-		languageImpl = createLanguage(language);
-		if (languageImpl == nullptr)
-		{
-			std::cerr << "Unknown or unsupported language: " << language << "\n";
-			return false;
-		}
-		languageImpl->initialize(scanGlobList);
-		return true;
-	}
+	// true when the path matches an exclude glob without matching a force-include glob, false otherwise
+	[[nodiscard]] bool isFileExcluded(const std::filesystem::path& filePath) const;
 
-	[[nodiscard]] std::vector<fs::path> getImporterPathList() const
-	{
-		std::vector<fs::path> importerPathList;
-		for (const auto& scanGlob : scanGlobList)
-		{
-			auto rootPath = scanGlob.toRootPath();
-			auto scanPathSegmentList = utils::file::toSegmentList(rootPath);
-			updateImporterPathList(scanGlob, rootPath, scanPathSegmentList, importerPathList);
-		}
-		return importerPathList;
-	}
+	// build a RelaxedAllowMap from allowedIncludeListMap (string globs -> GlobMatcher)
+	[[nodiscard]] RelaxedAllowMap getRelaxedAllowMap() const;
+
+	// group path used for a file in output
+	[[nodiscard]] std::filesystem::path getGroupPath(const std::filesystem::path& filePath) const;
 
 private:
-	void updateImporterPathList(const Glob& scanGlob,
-		const fs::path& scanPath,
-		std::vector<std::string>& scanPathSegmentList,
-		std::vector<fs::path>& importerPathList) const
-	{
-		if (fs::is_regular_file(scanPath))
-		{
-			if (!languageImpl->isSourceFile(scanPath) && !languageImpl->isHeaderFile(scanPath)) return;
-			if (!scanGlob.bMatch(scanPathSegmentList)) return;
-			const bool isForceIncluded
-				= Glob::getGlobThatMatchesSegmentList(scanPathSegmentList, forceIncludeScanGlobList) != nullptr;
-			const bool isExcluded
-				= !isForceIncluded && Glob::getGlobThatMatchesSegmentList(scanPathSegmentList, excludeScanGlobList) != nullptr;
-			if (isExcluded) return;
-			importerPathList.push_back(scanPath);
-		}
-		else if (fs::is_directory(scanPath))
-		{
-			for (const auto& file : fs::directory_iterator(scanPath))
-			{
-				scanPathSegmentList.emplace_back(file.path().filename().string());
-				updateImporterPathList(scanGlob, file.path(), scanPathSegmentList, importerPathList);
-				scanPathSegmentList.pop_back();
-			}
-		}
-	}
+	// true when the path matches a scan glob
+	[[nodiscard]] bool isFileIncluded(const std::filesystem::path& filePath) const;
 };
+
+template <> void toJson(MutValueWrapper& value, const Config& config);
+template <> Config fromJson(const ValueWrapper& value);

@@ -1,62 +1,28 @@
 #pragma once
 
-#include "utils/special.hpp"
-#include <algorithm>
-#include <cstddef>
 #include <filesystem>
-#include <fstream>
-#include <ios>
-#include <sstream>
 #include <string>
-#include <vector>
 
 namespace utils::file
 {
-	namespace fs = std::filesystem;
+	// convert a path to dotted notation for D2 output (quote special segments)
+	std::string pathToDotted(const std::filesystem::path& p);
 
-	inline std::vector<std::string> toSegmentList(const fs::path& path)
-	{
-		std::vector<std::string> segmentList;
-		for (const auto& segment : path.lexically_normal().relative_path()) segmentList.push_back(segment.string());
-		return segmentList;
-	}
+	// strip trailing glob wildcards (* ?) from a path
+	std::filesystem::path validPath(const std::filesystem::path& p);
 
-	inline std::string pathToDotted(const fs::path& p)
-	{
-		std::ostringstream oss;
+	// longest shared prefix of two paths
+	std::filesystem::path commonPath(const std::filesystem::path& a, const std::filesystem::path& b);
 
-		for (const auto& segment : p.lexically_normal().relative_path())
-		{
-			if (segment == ".") continue;
-			const auto& segmentStr = segment.string();
-			if (utils::special::isSpecial(segmentStr)) oss << '"' << segmentStr << '"' << ".";
-			else oss << segmentStr << ".";
-		}
+	// write each path through the first segment where they differ; false when one path prefixes the other
+	// e.g. /a/b/c/d and /a/b/e/f -> /a/b/c and /a/b/e, return true
+	// e.g. /a/b/c and /a/b/c/d -> false (one path is a prefix of the other)
+	bool tryGetFirstDivergentPaths(const std::filesystem::path& pathA,
+		const std::filesystem::path& pathB,
+		std::filesystem::path& divergentA,
+		std::filesystem::path& divergentB);
 
-		const std::string result = oss.str();
-		return result.substr(0, result.size() - 1);
-	}
-
-	inline size_t commonLength(const std::vector<std::string>& segmentListA, const std::vector<std::string>& segmentListB)
-	{
-		const size_t minLength = std::min(segmentListA.size(), segmentListB.size());
-		for (size_t i = 0; i < minLength; ++i)
-			if (segmentListA[i] != segmentListB[i]) return i;
-		return minLength;
-	}
-
-	inline bool tryReadFile(const fs::path& path, std::string& content)
-	{
-		std::ifstream file(path, std::ios::binary);
-		if (!file) return false;
-
-		file.seekg(0, std::ios::end);
-		const auto size = file.tellg();
-		file.seekg(0, std::ios::beg);
-
-		content.resize(static_cast<size_t>(size));
-		file.read(content.data(), static_cast<std::streamsize>(size));
-		return true;
-	}
+	// read entire file into content; return false on failure
+	bool tryReadFile(const std::filesystem::path& path, std::string& content);
 
 } // namespace utils::file

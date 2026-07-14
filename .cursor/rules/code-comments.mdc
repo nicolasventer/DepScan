@@ -1,0 +1,116 @@
+---
+description: Comment conventions for C++ -- function, body, and variable roles
+globs: **/*.{cpp,hpp,h}
+alwaysApply: false
+---
+
+# Code Comments
+
+When adding or editing comments in C++ source, use three comment types. Write all comments in English.
+
+**Reference files** (validated style): all of `src/` -- especially `main.cpp`, `mainPipeline.hpp`, `Config.hpp`, `LanguagesFactory.hpp`.
+
+## Function comment
+
+Place **above the function** (declaration in `.hpp`, or definition if no header). State the function's **role** -- what it does, not how.
+
+Multi-line is fine when the contract needs extra detail (return value, pre/post conditions).
+
+```cpp
+// compute the common ancestor path of all scan globs (wildcards stripped)
+[[nodiscard]] std::filesystem::path computeRootPath(const Config& cfg);
+
+// resolve every import in every scanned file
+[[nodiscard]] std::vector<ImportStatus> getImportStatusList(...);
+
+// select a language by alias or auto-detection
+// returns nullptr when none matches
+// caller must call init() on the returned language
+[[nodiscard]] interfaces::ILanguage* findLanguage(...);
+
+// parse argv into this config; return false on error
+bool parseArgs(size_t argc, char* argv[]);
+```
+
+## Function body comment
+
+Place **inside the function** at logical steps. Describe the **workflow**: steps taken, branches, or conditions -- not a line-by-line narration.
+
+```cpp
+// resolve relative to the importing file directory
+if (language.resolveImport(fileParentPath, import, resolvedPath)) { ... }
+
+// try standard-library resolution
+if (language.resolveStdImport(import, resolvedImport)) { ... }
+
+// try each -i resolution include path
+for (const auto& resolutionIncludePath : cfg.resolutionIncludePathList) { ... }
+
+// record as unresolved with a best-guess path
+importStatusList.push_back(...);
+```
+
+```cpp
+// store raw argv
+commandLine.assign(argv, argv + argc);
+
+// normalize argv: strip quotes, lowercase options
+for (size_t i = 0; i < argc; ++i) { ... }
+
+// -e: exclude glob, or !glob to force-include
+auto parseExclude = [&](const std::string& source) { ... };
+```
+
+```cpp
+if (!cfg.parseArgs(...) || cfg.bHelp)
+{
+	// print usage and exit on help or parse failure
+	Config::usage(argv[0]);
+	return cfg.bHelp ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+## Variable comment
+
+Place **on the line above** the declaration (preferred for struct members and pipeline locals). End-of-line is OK for short locals in `main`.
+
+State the variable's **role** -- what it holds and why it exists.
+
+```cpp
+// scan globs (positional arguments)
+std::vector<std::string> scanGlobList;
+
+// merge source with its companion header in output (default: false).
+// e.g. .cpp with .hpp, or .tsx with .module.css -- same basename, different extension
+bool bGroupSourceHeader = false;
+
+// scan root (common ancestor of all scan globs)
+const auto rootPath = computeRootPath(cfg);
+
+// resolution outcome for every import (resolved, standard, or unresolved)
+const auto importStatusList = getImportStatusList(...);
+
+// map from each file and group path to its output reference path
+// (same as groupPathMap when bGroupSourceHeader is false)
+const auto referencePathMap = getReferencePathMap(...);
+```
+
+Struct/type comments follow the same rule -- role of the type or field group:
+
+```cpp
+// DepScan runtime configuration.
+// Public fields; set only via parseArgs.
+struct Config { ... };
+
+// imports grouped by resolution and allowance status
+struct ImportListByStatus { ... };
+```
+
+## Guidelines
+
+- Use `--` instead of em dashes in comments.
+- Match the **reference files** above: lowercase phrasing, short role descriptions, extra lines only when context is non-obvious.
+- Put function roles in **headers** when a `.hpp` exists; use body comments in `.cpp` for workflow only.
+- Comment **non-obvious** intent: pipeline stages, resolution fallbacks, CLI parsing steps, config flags, aggregated maps.
+- Do **not** restate the identifier (`// increment i`) or duplicate the type in words.
+- Skip comments on self-explanatory one-liners unless they encode a business rule.

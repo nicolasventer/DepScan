@@ -10,11 +10,16 @@ CompileFlags:
       -Wnull-dereference
       -Wno-gnu-zero-variadic-macro-arguments
       -Wno-c2y-extensions
+      -Wno-static-local-in-inline
       -Isrc,
+      -Iinclude,
     ]
+  CompilationDatabase: build/
 Diagnostics:
   UnusedIncludes: Strict
   MissingIncludes: Strict
+  Includes:
+    IgnoreHeader: ["bits/.*", "lyra/.*", "ctre/ctre/.*", "include/logger/logger.h", "mustache/mstch/.*"]
 InlayHints:
   Enabled: Yes
   ParameterNames: Yes
@@ -31,4 +36,4 @@ If:
   PathMatch: .*
   PathExclude: .*\.(c|h)$
 CompileFlags:
-  Add: [-std=c++17]
+  Add: [-std=c++20]

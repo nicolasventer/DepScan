@@ -4,8 +4,6 @@
 
 namespace utils::special
 {
-	inline bool isSpecial(const std::string& str)
-	{
-		return (str.find_first_of(".@$") != std::string::npos) || str == "classes" || str == "top";
-	}
+	// true when a path segment needs quoting in D2 output
+	bool isSpecialForD2(const std::string& str);
 } // namespace utils::special

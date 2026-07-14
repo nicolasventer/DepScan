@@ -1,39 +1,39 @@
 #pragma once
 
-#include <cctype>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace utils::str
 {
 
-	inline bool bStartWith(std::string_view str, std::string_view prefix, std::string_view* strWithoutPrefix = nullptr)
+	// paired delimiters removed from content (e.g. // ... and /* ... */)
+	struct Delimiter
 	{
-		if (str.size() < prefix.size()) return false;
-		const bool result = str.substr(0, prefix.size()) == prefix;
-		if (result && (strWithoutPrefix != nullptr)) *strWithoutPrefix = str.substr(prefix.size());
-		return result;
-	}
+		std::string start;
+		std::string end;
+	};
 
-	inline bool bEndWith(std::string_view str, std::string_view suffix, std::string_view* strWithoutSuffix = nullptr)
-	{
-		if (str.size() < suffix.size()) return false;
-		auto offset = str.size() - suffix.size();
-		const bool result = str.substr(offset) == suffix;
-		if (result && (strWithoutSuffix != nullptr)) *strWithoutSuffix = str.substr(0, offset);
-		return result;
-	}
+	// remove delimited regions; return kept segments in order
+	[[nodiscard]] std::vector<std::string_view> stripDelimiters(
+		std::string_view content, const std::vector<Delimiter>& delimiterList);
 
-	inline std::string_view removeQuotes(std::string_view str)
-	{
-		if (str.front() == '\'') return str.substr(1, str.size() - 2);
-		return str;
-	}
+	// trim leading and trailing whitespace
+	std::string_view trim(std::string_view str);
 
-	inline std::string toLower(std::string_view str)
-	{
-		std::string result(str);
-		for (char& c : result) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-		return result;
-	}
+	// true when str starts with prefix; optionally return the remainder
+	bool bStartWith(std::string_view str, std::string_view prefix, std::string_view* strWithoutPrefix = nullptr);
+
+	// true when str ends with suffix; optionally return the prefix
+	bool bEndWith(std::string_view str, std::string_view suffix, std::string_view* strWithoutSuffix = nullptr);
+
+	// strip surrounding single or double quotes
+	std::string_view removeQuotes(std::string_view str);
+
+	// copy str with ASCII letters lowercased
+	std::string toLower(std::string_view str);
+
+	// split str on delimiter; empty trailing segments are kept
+	std::vector<std::string_view> split(std::string_view str, char delimiter);
+
 }; // namespace utils::str

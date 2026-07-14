@@ -1,63 +1,24 @@
 #pragma once
 
-#include "StreamAdapter.hpp"
-#include <functional>
-#include <iomanip>
-#include <iostream>
-#include <string>
+#include "yyjsonWrap/yyjsonWrap.hpp"
+#include <filesystem>
+#include <map>
 
-namespace utils::json
-{
-	inline auto toJsonString(const std::string& s) { return std::quoted(s); }
+struct FileImportPathList;
+struct AllowImportGroup;
+struct Output;
 
-	template <typename T>
-	auto toJsonObject(const std::string& indent,
-		const T& range,
-		const std::function<void(const typename T::value_type&, const std::string& indent)>& func)
-	{
-		return OStreamAdapter(
-			[&](std::ostream& os)
-			{
-				os << '{';
-				auto newIndent = indent + "  ";
-				auto it = range.begin();
-				auto itEnd = range.end();
-				if (it != itEnd)
-				{
-					os << '\n' << newIndent;
-					func(*it, newIndent);
-					++it;
-				}
-				while (it != itEnd)
-				{
-					os << ",\n" << newIndent;
-					func(*it, newIndent);
-					++it;
-				}
-				os << '\n' << indent << '}';
-			});
-	}
+// JSON serialization for std::filesystem::path (stored as string)
+template <> void toJson(MutValueWrapper& value, const std::filesystem::path& data);
+template <> std::filesystem::path fromJson(const ValueWrapper& value);
 
-	template <typename T> auto toJsonArray(const T& range, const std::function<void(const typename T::value_type&)>& func)
-	{
-		return OStreamAdapter(
-			[&](std::ostream& os)
-			{
-				os << "[";
-				auto it = range.begin();
-				auto itEnd = range.end();
-				if (it != itEnd)
-				{
-					func(*it);
-					++it;
-				}
-				while (it != itEnd)
-				{
-					os << ", ";
-					func(*it);
-					++it;
-				}
-				os << "]";
-			});
-	}
-} // namespace utils::json
+// JSON serialization for std::map<std::filesystem::path, T>
+void toJson(MutValueWrapper& value, const std::map<std::filesystem::path, AllowImportGroup>& data);
+std::map<std::filesystem::path, AllowImportGroup> fromJson(const ValueWrapper& value);
+
+template <> void toJson(MutValueWrapper& value, const FileImportPathList& fileImportPathList);
+template <> FileImportPathList fromJson(const ValueWrapper& value);
+template <> void toJson(MutValueWrapper& value, const AllowImportGroup& allowImportGroup);
+template <> AllowImportGroup fromJson(const ValueWrapper& value);
+template <> void toJson(MutValueWrapper& value, const Output& output);
+template <> Output fromJson(const ValueWrapper& value);

@@ -1,0 +1,57 @@
+#pragma once
+
+#include "mstch/mstch.hpp"
+#include "render_context.hpp"
+#include "render_node.hpp"
+#include "utils.hpp"
+
+namespace mstch {
+
+class render_section {
+public:
+    enum class flag { none, keep_array };
+    render_section(render_context& ctx,
+                   const template_type& section,
+                   const delim_type& delims,
+                   flag p_flag = flag::none)
+        : m_ctx(ctx), m_section(section), m_delims(delims), m_flag(p_flag)
+    {}
+
+    template<class T>
+    std::string operator()(const T& t) const {
+        return render_context::push(m_ctx, t).render(m_section);
+    }
+
+    std::string operator()(const lambda_wrapper& fun) const {
+        std::string section_str;
+        for (auto& token : m_section)
+            section_str += token.raw();
+        template_type interpreted{fun.values(
+                                          [this](const mstch::node& n) {
+                                              return visit(render_node(m_ctx), n);
+                                          },
+                                          section_str),
+                                  m_delims};
+        return render_context::push(m_ctx).render(interpreted);
+    }
+
+    std::string operator()(const array_wrapper& wrapper) const {
+        std::string out;
+
+        if (m_flag == flag::keep_array)
+            return render_context::push(m_ctx, wrapper).render(m_section);
+
+        for (auto& item : wrapper.values)
+            out += visit(render_section(m_ctx, m_section, m_delims, flag::keep_array), item);
+
+        return out;
+    }
+
+private:
+    render_context& m_ctx;
+    const template_type& m_section;
+    const delim_type& m_delims;
+    flag m_flag;
+};
+
+}  // namespace mstch

@@ -1,0 +1,223 @@
+#include "CppLanguage.hpp"
+#include "utils/container.hpp"
+#include "utils/file.hpp"
+#include "utils/str.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <stdio.h> // NOLINT -- need for popen and pclose
+#include <string>
+#include <string_view>
+#include <vector>
+
+#ifdef _WIN32
+#define popen  _popen  // NOLINT -- need for popen and pclose
+#define pclose _pclose // NOLINT -- need for popen and pclose
+#endif
+
+namespace languages::impl::cpp
+{
+	namespace detail
+	{
+
+		static std::string_view parseIncludePath(std::string_view line)
+		{
+			// skip non-#include lines
+			if (!utils::str::bStartWith(utils::str::trim(line), "#include", &line)) return {};
+			line = utils::str::trim(line);
+			if (line.size() < 2) return {};
+			const char open = line.front();
+			const char close = line.back();
+			// accept "path" or <path> forms only
+			if ((open == '"' && close == '"') || (open == '<' && close == '>')) return line.substr(1, line.size() - 2);
+			return {};
+		}
+
+		static std::vector<std::string> getIncludeList(std::string_view contentView)
+		{
+			std::vector<std::string> includeList;
+
+			static const std::vector<utils::str::Delimiter> COMMENT_DELIMITER_LIST{
+				{.start = "//", .end = "\n"},
+				{.start = "/*", .end = "*/"},
+			};
+
+			// strip comments, then scan each line for #include directives
+			for (const auto segment : utils::str::stripDelimiters(contentView, COMMENT_DELIMITER_LIST))
+				for (const auto line : utils::str::split(segment, '\n'))
+				{
+					const auto path = parseIncludePath(line);
+					if (!path.empty()) includeList.emplace_back(path);
+				}
+
+			return includeList;
+		}
+	} // namespace detail
+
+	std::vector<std::string> CppLanguage::getAliasList() const { return {"cpp", "c++"}; }
+
+	bool CppLanguage::isCandidate(const std::filesystem::path& rootScanPath) const
+	{
+		namespace fs = std::filesystem;
+
+		// check files that are strong signal of a C++ project
+		for (const auto& entry : {"CMakeLists.txt", "main.c", "main.cpp"})
+			if (fs::exists(rootScanPath / entry)) return true;
+
+		static constexpr size_t BROWSE_LIMIT = 10;
+		static constexpr size_t VALID_FILE_THRESHOLD = 8;
+		size_t browsedCount = 0;
+		size_t validFileCount = 0;
+
+		// browse source files: main.c/main.cpp anywhere, or a high .cpp ratio in the first entries
+		for (const auto& entry : fs::recursive_directory_iterator(rootScanPath, fs::directory_options::skip_permission_denied))
+		{
+			if (!entry.is_regular_file()) continue;
+
+			if (browsedCount < BROWSE_LIMIT)
+			{
+				++browsedCount;
+				if (utils::container::contains(CppLanguage::EXTENSION_LIST, entry.path().extension().string())) ++validFileCount;
+			}
+		}
+		if (validFileCount >= VALID_FILE_THRESHOLD) return true;
+
+		if (isCandidateCheckingParent) return false;
+		isCandidateCheckingParent = true;
+		// check again in the parent directory
+		return isCandidate(rootScanPath.parent_path());
+	}
+
+	std::string CppLanguage::getMainAlias() const { return "cpp"; }
+
+	void CppLanguage::init(const std::filesystem::path& /* rootScanPath */)
+	{
+		// retrieve all folders where standard-library headers should be found (g++)
+		namespace fs = std::filesystem;
+
+		const std::string compiler = "g++";
+
+		const fs::path tmp = fs::temp_directory_path() / "print_compiler_path.tmp";
+		{
+			std::ofstream f(tmp);
+			f << '\n';
+		}
+		const std::string cmd = compiler + " -E -x c++ \"" + tmp.string() + "\" -v 2>&1";
+		FILE* pipe = popen(cmd.c_str(), "r"); // NOLINT -- need shell for 2>&1
+		fs::remove(tmp);
+
+		if (pipe == nullptr)
+		{
+			std::cerr << "Failed to run: " << compiler << "\n";
+			return;
+		}
+
+		std::ostringstream raw;
+		static constexpr size_t BUF_SIZE = 256;
+		std::array<char, BUF_SIZE> buf{};
+		while (fgets(buf.data(), static_cast<int>(buf.size()), pipe) != nullptr) raw << buf.data();
+		pclose(pipe);
+
+		const std::string out = raw.str();
+		const std::string startMarker = "#include <...> search starts here:";
+		const std::string endMarker = "End of search list.";
+
+		auto startPos = out.find(startMarker);
+		if (startPos == std::string::npos)
+		{
+			std::cerr << "Could not find include search list in compiler output.\n";
+			return;
+		}
+
+		startPos += startMarker.size();
+		auto endPos = out.find(endMarker, startPos);
+		if (endPos == std::string::npos) endPos = out.size();
+
+		const std::string block = out.substr(startPos, endPos - startPos);
+		std::istringstream iss(block);
+		std::string line;
+
+		while (std::getline(iss, line))
+		{
+			size_t i = 0;
+			while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+			if (i < line.size())
+			{
+				const std::string path = line.substr(i);
+				if (!path.empty()) stdModulePathList.push_back(fs::path(path).lexically_normal().string());
+			}
+		}
+		// stdModulePathList now holds those search directories
+	}
+
+	bool CppLanguage::isLanguageFile(const std::filesystem::path& filePath) const
+	{
+		for (const auto& entry : CppLanguage::EXTENSION_LIST)
+			if (filePath.extension() == entry) return true;
+		return false;
+	}
+
+	std::vector<std::string> CppLanguage::getImportList(const std::filesystem::path& filePath) const
+	{
+		std::string content;
+		if (!utils::file::tryReadFile(filePath, content))
+		{
+			LOG_ERROR("Failed to read file:", filePath.string());
+			return {};
+		}
+		std::string_view contentView = content;
+		return detail::getIncludeList(contentView);
+	}
+
+	bool CppLanguage::resolveImport(
+		const std::filesystem::path& parentPath, const std::string& import, std::filesystem::path& outResolvedPath) const
+	{
+		auto importPath = parentPath / import;
+		if (!std::filesystem::exists(importPath)) return false;
+		outResolvedPath = importPath;
+		return true;
+	}
+
+	bool CppLanguage::resolveStdImport(const std::string& import, std::string& outResolvedImport) const
+	{
+		std::filesystem::path resolvedPath;
+		for (const auto& stdModulePath : stdModulePathList)
+		{
+			// search each system include directory for the header
+			if (this->resolveImport(stdModulePath, import, resolvedPath))
+			{
+				outResolvedImport = import;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	std::filesystem::path CppLanguage::getReferencePath(const std::filesystem::path& filePath,
+		const std::map<std::filesystem::path, std::vector<std::filesystem::path>>& importListMap) const
+	{
+		static constexpr auto HEADER_EXTENSION_LIST = {".h", ".hpp", ".h", ".hh", ".hxx"};
+		auto basePath = filePath.parent_path() / filePath.stem();
+		// header file: reference path is parent/filename-without-extension (e.g. include/myFile.hpp -> include/myFile)
+		if (utils::container::contains(HEADER_EXTENSION_LIST, filePath.extension().string())) return basePath;
+		auto it = importListMap.find(filePath);
+		if (it == importListMap.end()) return basePath;
+		for (const auto& import : it->second)
+		{
+			auto importPath = std::filesystem::path(import);
+			// pair source file with a same-stem header import
+			if (importPath.stem() == basePath.stem())
+			{
+				LOG_DEBUG(filePath.string(), "referenced with", importPath.string());
+				return importPath.parent_path() / importPath.stem();
+			}
+		}
+		return basePath;
+	}
+
+} // namespace languages::impl::cpp

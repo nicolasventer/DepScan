@@ -1,4 +1,6 @@
-# CppDepScan sample/src -I sample/include --group-source-header -o result/group_source_header.d2
+# DepScan sample/src -I sample/include --group-source-header -o result/group_source_header.d2
+# basePath: C:\Users\thede\Desktop\Projects\DepScan
+# detectedLanguage: cpp
 
 classes: {
   forbidden: {
@@ -40,12 +42,14 @@ vars: {
       class: unresolved
     }
   }
+  d2-config: {
+    layout-engine: dagre
+  }
 }
 
 # specified importer list:
 
 # files:
-sample.src."main.cpp"
 sample.src.app.app
 sample.src.legacy
 sample.src.lib.private
@@ -54,8 +58,8 @@ sample.src.main
 
 # allowed:
 sample.src.legacy -> sample.src.app.app
-sample.src.main -> sample.include.extra
 sample.src.main -> sample.src.app.app
+sample.src.main -> sample.include.extra
 sample.src.main -> sample.src.lib.private
 sample.src.main -> sample.src.lib.public
 

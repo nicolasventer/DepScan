@@ -1,4 +1,6 @@
-# CppDepScan sample -E sample/build -E sample/src/nonexistent.h -I sample/include -g sample/include -g sample/external -g sample/src -o result/group.d2
+# DepScan sample -E sample/build -E sample/src/nonexistent.h -I sample/include -g sample/include -g sample/external -g sample/src -o result/group.d2
+# basePath: C:\Users\thede\Desktop\Projects\DepScan
+# detectedLanguage: cpp
 
 classes: {
   forbidden: {
@@ -39,6 +41,9 @@ vars: {
     a -> b: Unresolved {
       class: unresolved
     }
+  }
+  d2-config: {
+    layout-engine: dagre
   }
 }
 

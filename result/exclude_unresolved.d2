@@ -1,4 +1,6 @@
-# CppDepScan sample -E sample/src/extra.hpp -o result/exclude_unresolved.d2
+# DepScan sample -E sample/src/extra.hpp -o result/exclude_unresolved.d2
+# basePath: C:\Users\thede\Desktop\Projects\DepScan
+# detectedLanguage: cpp
 
 classes: {
   forbidden: {
@@ -40,35 +42,38 @@ vars: {
       class: unresolved
     }
   }
+  d2-config: {
+    layout-engine: dagre
+  }
 }
 
 # specified importer list:
 
 # files:
 sample.build."junk.cpp"
-sample.external."skip.cpp"
 sample.external.keep."keep.cpp"
 sample.external.keep."keep.hpp"
+sample.external."skip.cpp"
 sample.include."extra.hpp"
-sample.src."legacy.c"
-sample.src."main.cpp"
 sample.src.app."app.cpp"
 sample.src.app."app.hpp"
+sample.src."legacy.c"
 sample.src.lib."private.hpp"
 sample.src.lib."public.hpp"
+sample.src."main.cpp"
 
 # allowed:
 sample.external.keep."keep.cpp" -> sample.external.keep."keep.hpp"
+sample.src.app."app.cpp" -> sample.src.app."app.hpp"
 sample.src."legacy.c" -> sample.src.app."app.hpp"
 sample.src."main.cpp" -> sample.src.app."app.hpp"
 sample.src."main.cpp" -> sample.src.lib."private.hpp"
 sample.src."main.cpp" -> sample.src.lib."public.hpp"
-sample.src.app."app.cpp" -> sample.src.app."app.hpp"
 
 # forbidden:
 
 # unresolved:
 sample.build."nothing.hpp".class: unresolved
-sample.build."junk.cpp" -> sample.build."nothing.hpp": {class: unresolved}
 sample.src."nonexistent.h".class: unresolved
+sample.build."junk.cpp" -> sample.build."nothing.hpp": {class: unresolved}
 sample.src."main.cpp" -> sample.src."nonexistent.h": {class: unresolved}
