@@ -1,10 +1,8 @@
 #include "Config.hpp"
 #include "RelaxedAllowMap.hpp"
-#include "assert/assert.h"
 #include "data/Output.hpp"
 #include "languages/LanguagesFactory.hpp"
 #include "mainPipeline.hpp"
-#include "utils/file.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -13,9 +11,9 @@ int main(int argc, char* argv[])
 {
 	INIT_LOG_PATH_OFFSET();
 
-	std::string d2Template;
-	bool bD2TemplateLoaded = utils::file::tryReadFile("src/d2.mustache", d2Template);
-	ASSERT(bD2TemplateLoaded, "Failed to load d2.mustache");
+	static const char D2_TEMPLATE[] = {
+#embed "d2.mustache"
+		, 0};
 
 	Config cfg;
 	if (!cfg.parseArgs(static_cast<size_t>(argc), argv) || cfg.bHelp)
@@ -87,7 +85,7 @@ int main(int argc, char* argv[])
 	output.stripAllPath();
 
 	const auto jsonString = outputToJsonString(output);
-	const auto d2String = outputToD2String(output, d2Template);
+	const auto d2String = outputToD2String(output, D2_TEMPLATE);
 	writeOutput(cfg, jsonString, d2String);
 
 	return EXIT_SUCCESS;

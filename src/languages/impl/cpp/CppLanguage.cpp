@@ -177,7 +177,7 @@ namespace languages::impl::cpp
 	bool CppLanguage::resolveImport(
 		const std::filesystem::path& parentPath, const std::string& import, std::filesystem::path& outResolvedPath) const
 	{
-		auto importPath = parentPath / import;
+		auto importPath = (parentPath / import).lexically_normal();
 		if (!std::filesystem::exists(importPath)) return false;
 		outResolvedPath = importPath;
 		return true;

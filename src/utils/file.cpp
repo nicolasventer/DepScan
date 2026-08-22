@@ -57,16 +57,19 @@ namespace utils::file
 
 	bool tryGetFirstDivergentPaths(const fs::path& pathA, const fs::path& pathB, fs::path& divergentA, fs::path& divergentB)
 	{
+		// collapse . and .. so sibling imports like "./foo" do not diverge on a "." segment
+		const fs::path normalizedA = pathA.lexically_normal();
+		const fs::path normalizedB = pathB.lexically_normal();
 		fs::path sharedPrefix;
-		auto itA = pathA.begin();
-		auto itB = pathB.begin();
-		while (itA != pathA.end() && itB != pathB.end() && *itA == *itB)
+		auto itA = normalizedA.begin();
+		auto itB = normalizedB.begin();
+		while (itA != normalizedA.end() && itB != normalizedB.end() && *itA == *itB)
 		{
 			sharedPrefix /= *itA;
 			++itA;
 			++itB;
 		}
-		if (itA == pathA.end() || itB == pathB.end()) return false;
+		if (itA == normalizedA.end() || itB == normalizedB.end()) return false;
 		divergentA = sharedPrefix / *itA;
 		divergentB = sharedPrefix / *itB;
 		return true;

@@ -402,13 +402,14 @@ namespace languages::impl::ts
 			if (isBuiltInModule(import, "fs") || isBuiltInModule(import, "path")) return true;
 
 			const auto lowerImport = utils::str::toLower(import);
-			return lowerImport == "bun" || utils::str::bStartWith(lowerImport, "bun/");
+			return lowerImport == "bun" || utils::str::bStartWith(lowerImport, "bun/")
+				|| utils::str::bStartWith(lowerImport, "bun:") || utils::str::bStartWith(lowerImport, "node:");
 		}
 
 		static bool bNonStdModuleExistAux(
 			const std::filesystem::path& parentPath, const std::string& import, std::filesystem::path& outResolvedPath)
 		{
-			std::filesystem::path path = parentPath / import;
+			std::filesystem::path path = (parentPath / import).lexically_normal();
 			if (std::filesystem::exists(path) && std::filesystem::is_regular_file(path))
 			{
 				outResolvedPath = path;
@@ -417,7 +418,7 @@ namespace languages::impl::ts
 
 			for (const auto* ext : TsLanguage::EXTENSION_LIST)
 			{
-				const std::filesystem::path candidatePath = std::filesystem::path(path.string() + ext);
+				const std::filesystem::path candidatePath = std::filesystem::path(path.string() + ext).lexically_normal();
 				if (std::filesystem::exists(candidatePath))
 				{
 					outResolvedPath = candidatePath;

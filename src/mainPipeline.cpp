@@ -159,8 +159,8 @@ std::vector<ImportStatus> getImportStatusList(
 			if (bResolved) continue;
 
 			// record as unresolved with a best-guess path
-			importStatusList.push_back(
-				{.filePath = filePath, .resolution = UnresolvedImport{.unresolvedPath = fileParentPath / import}});
+			importStatusList.push_back({.filePath = filePath,
+				.resolution = UnresolvedImport{.unresolvedPath = (fileParentPath / import).lexically_normal()}});
 		}
 	}
 	return importStatusList;
