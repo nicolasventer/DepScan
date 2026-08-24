@@ -95,6 +95,7 @@ int main(int argc, char* argv[])
 	const auto jsonString = outputToJsonString(output);
 	const auto d2String = outputToD2String(output, D2_TEMPLATE);
 	writeOutput(cfg, jsonString, d2String);
+	Verbose::get().end();
 
 	return EXIT_SUCCESS;
 }

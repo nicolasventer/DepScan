@@ -24,16 +24,32 @@ public:
 	{
 		if (!bEnabled) return;
 		closeProgressLine();
+		finishCurrentStep();
+		currentStepName.assign(name);
+		currentStepStart = std::chrono::steady_clock::now();
 		std::cerr << "==> " << name << "...\n";
+	}
+
+	// print duration of the current step, if any
+	void end()
+	{
+		if (!bEnabled) return;
+		closeProgressLine();
+		finishCurrentStep();
 	}
 
 	// live current/total progress for a named pipeline step
 	class Tracker
 	{
 	public:
-		Tracker(std::string_view label, size_t total, std::string_view unit) :
-			label(label), total(total), unit(unit), bActive(Verbose::get().isEnabled())
+		Tracker(std::string_view stepLabel, size_t stepTotal, std::string_view stepUnit) :
+			label(stepLabel),
+			total(stepTotal),
+			unit(stepUnit),
+			bActive(Verbose::get().isEnabled()),
+			startedAt(std::chrono::steady_clock::now())
 		{
+			Verbose::get().finishCurrentStep();
 			if (!bActive) return;
 			if (total == 0)
 			{
@@ -69,6 +85,7 @@ public:
 		std::string unit;
 		bool bActive = false;
 		std::chrono::steady_clock::time_point lastWrite;
+		std::chrono::steady_clock::time_point startedAt;
 
 		[[nodiscard]] bool shouldRefresh()
 		{
@@ -84,7 +101,9 @@ public:
 			std::cerr << '\r' << "==> " << label << ": " << current << '/' << total << ' ' << unit << "    ";
 			if (bFinal)
 			{
-				std::cerr << '\n';
+				std::cerr << '(';
+				Verbose::writeDuration(startedAt);
+				std::cerr << ")\n";
 				Verbose::get().bProgressLineOpen = false;
 			}
 			else
@@ -111,6 +130,25 @@ private:
 		bProgressLineOpen = false;
 	}
 
+	void finishCurrentStep()
+	{
+		if (currentStepName.empty()) return;
+		std::cerr << "==> " << currentStepName << ": ";
+		writeDuration(currentStepStart);
+		std::cerr << '\n';
+		currentStepName.clear();
+	}
+
+	static void writeDuration(std::chrono::steady_clock::time_point startedAt)
+	{
+		const auto ms
+			= std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - startedAt).count();
+		if (ms < 1000) std::cerr << ms << "ms";
+		else std::cerr << (ms / 1000) << '.' << ((ms % 1000) / 100) << 's';
+	}
+
 	bool bEnabled = false;
 	bool bProgressLineOpen = false;
+	std::string currentStepName;
+	std::chrono::steady_clock::time_point currentStepStart;
 };

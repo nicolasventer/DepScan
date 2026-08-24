@@ -1,4 +1,5 @@
 #include "CppLanguage.hpp"
+#include "languages/detection.hpp"
 #include "utils/container.hpp"
 #include "utils/file.hpp"
 #include "utils/str.hpp"
@@ -13,6 +14,7 @@
 #include <stdio.h> // NOLINT -- need for popen and pclose
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #ifdef _WIN32
@@ -64,33 +66,28 @@ namespace languages::impl::cpp
 	bool CppLanguage::isCandidate(const std::filesystem::path& rootScanPath) const
 	{
 		namespace fs = std::filesystem;
+		std::error_code ec;
 
-		// check files that are strong signal of a C++ project
-		for (const auto& entry : {"CMakeLists.txt", "main.c", "main.cpp"})
-			if (fs::exists(rootScanPath / entry)) return true;
+		// scan root may be a single file (e.g. src/main.cpp)
+		if (fs::is_regular_file(rootScanPath, ec) && !ec) return isCandidate(rootScanPath.parent_path());
 
-		static constexpr size_t BROWSE_LIMIT = 10;
-		static constexpr size_t VALID_FILE_THRESHOLD = 8;
-		size_t browsedCount = 0;
-		size_t validFileCount = 0;
+		static constexpr auto MARKER_LIST
+			= {"CMakeLists.txt", "compile_flags.txt", "compile_commands.json", "meson.build", "Makefile.am", "configure.ac"};
+		static constexpr auto MAIN_LIST = {"main.c", "main.cpp"};
 
-		// browse source files: main.c/main.cpp anywhere, or a high .cpp ratio in the first entries
-		for (const auto& entry : fs::recursive_directory_iterator(rootScanPath, fs::directory_options::skip_permission_denied))
-		{
-			if (!entry.is_regular_file()) continue;
+		// marker files and main.c/main.cpp at the scan root or in src/
+		if (hasMarkerFile(rootScanPath, MARKER_LIST) || hasMarkerFile(rootScanPath, MAIN_LIST)
+			|| hasMarkerFile(rootScanPath / "src", MAIN_LIST))
+			return true;
 
-			if (browsedCount < BROWSE_LIMIT)
-			{
-				++browsedCount;
-				if (utils::container::contains(CppLanguage::EXTENSION_LIST, entry.path().extension().string())) ++validFileCount;
-			}
-		}
-		if (validFileCount >= VALID_FILE_THRESHOLD) return true;
+		// browse source files: main.c/main.cpp anywhere, or a high C++ ratio among the first code files
+		if (browseIsCandidate(rootScanPath, EXTENSION_LIST, MAIN_LIST)) return true;
 
-		if (isCandidateCheckingParent) return false;
-		isCandidateCheckingParent = true;
-		// check again in the parent directory
-		return isCandidate(rootScanPath.parent_path());
+		// parent directory: markers only, do not browse sibling projects
+		const auto parentPath = rootScanPath.parent_path();
+		if (parentPath.empty() || parentPath == rootScanPath) return false;
+		return hasMarkerFile(parentPath, MARKER_LIST) || hasMarkerFile(parentPath, MAIN_LIST)
+			|| hasMarkerFile(parentPath / "src", MAIN_LIST);
 	}
 
 	std::string CppLanguage::getMainAlias() const { return "cpp"; }

@@ -37,9 +37,6 @@ namespace languages::impl::cpp
 		// folders where standard-library headers are searched during resolution
 		std::vector<std::string> stdModulePathList;
 
-		// flag to prevent infinite recursion in isCandidate()
-		mutable bool isCandidateCheckingParent = false;
-
 		// list of file extensions that are considered C++ source files
 		static constexpr auto EXTENSION_LIST = {".cpp", ".h", ".hpp", ".c", ".h", ".cc", ".hh", ".cxx", ".hxx", ".inl"};
 	};

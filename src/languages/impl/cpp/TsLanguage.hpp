@@ -39,8 +39,5 @@ namespace languages::impl::ts
 	private:
 		std::filesystem::path nodeModulesPath;
 		std::map<std::filesystem::path, std::vector<std::filesystem::path>> pathListMap; // key: alias path, value: path list
-
-		// flag to prevent infinite recursion in isCandidate()
-		mutable bool isCandidateCheckingParent = false;
 	};
 } // namespace languages::impl::ts

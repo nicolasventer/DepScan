@@ -1,5 +1,5 @@
 #include "TsLanguage.hpp"
-#include "utils/container.hpp"
+#include "languages/detection.hpp"
 #include "utils/file.hpp"
 #include "utils/str.hpp"
 #include "yyjsonWrap/yyjson/yyjson.h"
@@ -438,33 +438,28 @@ namespace languages::impl::ts
 
 	bool TsLanguage::isCandidate(const std::filesystem::path& rootScanPath) const
 	{
-		// check files that are strong signal of a Typescript project
-		for (const auto& entry : {"node_modules", "tsconfig.json", "package.json"})
-			if (std::filesystem::exists(rootScanPath / entry)) return true;
+		namespace fs = std::filesystem;
+		std::error_code ec;
 
-		static constexpr size_t BROWSE_LIMIT = 10;
-		static constexpr size_t VALID_FILE_THRESHOLD = 8;
-		size_t browsedCount = 0;
-		size_t validFileCount = 0;
+		// scan root may be a single file
+		if (fs::is_regular_file(rootScanPath, ec) && !ec) return isCandidate(rootScanPath.parent_path());
 
-		// browse source files: main.c/main.cpp anywhere, or a high .cpp ratio in the first entries
-		for (const auto& entry : std::filesystem::recursive_directory_iterator(
-				 rootScanPath, std::filesystem::directory_options::skip_permission_denied))
-		{
-			if (!entry.is_regular_file()) continue;
+		static constexpr auto MARKER_LIST = {"node_modules", "tsconfig.json", "package.json"};
+		static constexpr auto MAIN_LIST = {"index.ts", "index.tsx", "index.js", "main.ts", "main.tsx", "main.js"};
 
-			if (browsedCount < BROWSE_LIMIT)
-			{
-				++browsedCount;
-				if (utils::container::contains(TsLanguage::EXTENSION_LIST, entry.path().extension().string())) ++validFileCount;
-			}
-		}
-		if (validFileCount >= VALID_FILE_THRESHOLD) return true;
+		// marker files and entry files at the scan root or in src/
+		if (hasMarkerFile(rootScanPath, MARKER_LIST) || hasMarkerFile(rootScanPath, MAIN_LIST)
+			|| hasMarkerFile(rootScanPath / "src", MAIN_LIST))
+			return true;
 
-		if (isCandidateCheckingParent) return false;
-		isCandidateCheckingParent = true;
-		// check again in the parent directory
-		return isCandidate(rootScanPath.parent_path());
+		// browse source files: entry files anywhere, or a high TS/JS ratio among the first code files
+		if (browseIsCandidate(rootScanPath, EXTENSION_LIST, MAIN_LIST)) return true;
+
+		// parent directory: markers only, do not browse sibling projects
+		const auto parentPath = rootScanPath.parent_path();
+		if (parentPath.empty() || parentPath == rootScanPath) return false;
+		return hasMarkerFile(parentPath, MARKER_LIST) || hasMarkerFile(parentPath, MAIN_LIST)
+			|| hasMarkerFile(parentPath / "src", MAIN_LIST);
 	}
 
 	std::string TsLanguage::getMainAlias() const { return "ts"; }
