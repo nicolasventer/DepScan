@@ -74,6 +74,7 @@ bool Config::parseArgs(size_t argc, char* argv[])
 			 | lyra::opt(bBrotherLinks)["--brother-links"]
 			 | lyra::opt(bGroupSourceHeader)["--group-source-header"]
 			 | lyra::opt(bExcludeUnresolved)["--exclude-unresolved"]
+			 | lyra::opt(bVerbose)["-v"]["--verbose"]
 			 | lyra::opt(bHelp)["-h"]["--help"]
 			 // positional scan globs come after all options
 			 | lyra::arg(parseScanGlob, "scan_glob").cardinality(1, 0);
@@ -123,6 +124,7 @@ void Config::usage(const char* prog)
 			  << "\n"
 			  << "  - Note: glob patterns must be quoted to avoid shell expansion\n"
 			  << "\n"
+			  << "  -v, --verbose               Print scan steps and progress\n"
 			  << "  -h, --help                  Print this help\n";
 }
 
@@ -185,6 +187,7 @@ template <> void toJson(MutValueWrapper& value, const Config& config)
 	value.set("bBrotherLinks", config.bBrotherLinks);
 	value.set("bGroupSourceHeader", config.bGroupSourceHeader);
 	value.set("bExcludeUnresolved", config.bExcludeUnresolved);
+	value.set("bVerbose", config.bVerbose);
 	value.set("bHelp", config.bHelp);
 }
 
@@ -204,5 +207,6 @@ template <> Config fromJson(const ValueWrapper& value)
 		.bBrotherLinks = value["bBrotherLinks"],
 		.bGroupSourceHeader = value["bGroupSourceHeader"],
 		.bExcludeUnresolved = value["bExcludeUnresolved"],
+		.bVerbose = value["bVerbose"],
 		.bHelp = value["bHelp"]};
 };

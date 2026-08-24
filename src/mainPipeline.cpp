@@ -1,6 +1,7 @@
 #include "mainPipeline.hpp"
 #include "Config.hpp"
 #include "RelaxedAllowMap.hpp"
+#include "Verbose.hpp"
 #include "data/FileImportList.hpp"
 #include "data/FileImportPathList.hpp"
 #include "data/ImportEntry.hpp"
@@ -89,6 +90,7 @@ std::vector<fs::path> getFileToScanList(
 	const Config& cfg, const fs::path& rootScanPath, const languages::interfaces::ILanguage& language)
 {
 	std::vector<fs::path> fileToScanList;
+	Verbose::get().step("Collecting files");
 	for (const auto& entry : fs::recursive_directory_iterator(rootScanPath))
 	{
 		if (!entry.is_regular_file()) continue;
@@ -106,6 +108,7 @@ std::vector<FileImportList> getFileImportListList(
 {
 	std::vector<FileImportList> fileImportListList;
 	fileImportListList.reserve(fileToScanList.size());
+	Verbose::Tracker tracker("Extracting imports", fileToScanList.size(), "files");
 	for (const auto& filePath : fileToScanList)
 	{
 		auto importList = language.getImportList(filePath);
@@ -114,6 +117,7 @@ std::vector<FileImportList> getFileImportListList(
 		for (const auto& import : importList) LOG_DEBUG("  ", import);
 #endif
 		fileImportListList.push_back({.filePath = filePath, .importList = std::move(importList)});
+		tracker.tick();
 	}
 	return fileImportListList;
 }
@@ -122,11 +126,15 @@ std::vector<ImportStatus> getImportStatusList(
 	const Config& cfg, const std::vector<FileImportList>& fileImportListList, const languages::interfaces::ILanguage& language)
 {
 	std::vector<ImportStatus> importStatusList;
+	size_t totalImportCount = 0;
+	for (const auto& fileImportList : fileImportListList) totalImportCount += fileImportList.importList.size();
+	Verbose::Tracker tracker("Resolving imports", totalImportCount, "imports");
 	for (const auto& [filePath, importList] : fileImportListList)
 	{
 		auto fileParentPath = filePath.parent_path();
 		for (const auto& import : importList)
 		{
+			tracker.tick();
 			fs::path resolvedPath;
 			// resolve relative to the importing file directory
 			if (language.resolveImport(fileParentPath, import, resolvedPath))
@@ -170,8 +178,10 @@ ImportListByStatus getImportListByStatus(
 	const Config& cfg, const std::vector<ImportStatus>& importStatusList, const RelaxedAllowMap& relaxedAllowMap)
 {
 	ImportListByStatus importListByStatus;
+	Verbose::Tracker tracker("Classifying imports", importStatusList.size(), "imports");
 	for (const auto& importStatus : importStatusList)
 	{
+		tracker.tick();
 		if (const auto& standardImport = std::get_if<StandardImport>(&importStatus.resolution))
 		{
 			// optional: keep standard-library imports in allowed output
@@ -305,6 +315,7 @@ std::string outputToD2String(const Output& output, const std::string& d2Template
 
 void writeOutput(const Config& cfg, const std::string& jsonString, const std::string& d2String)
 {
+	Verbose::get().step("Writing output");
 	if (cfg.outputPathList.empty()) std::cout << "\n" << (cfg.bUseJsonForStdOutput ? jsonString : d2String);
 	else
 	{

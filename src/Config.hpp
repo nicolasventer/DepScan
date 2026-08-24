@@ -44,6 +44,8 @@ struct Config
 	// omit unresolved imports from output (default: false).
 	// use only when unresolved imports are expected and harmless
 	bool bExcludeUnresolved = false;
+	// print pipeline steps and progress to stderr (default: false)
+	bool bVerbose = false;
 	// print help and exit (default: false)
 	bool bHelp = false;
 

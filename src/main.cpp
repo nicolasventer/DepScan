@@ -1,5 +1,6 @@
 #include "Config.hpp"
 #include "RelaxedAllowMap.hpp"
+#include "Verbose.hpp"
 #include "data/Output.hpp"
 #include "languages/LanguagesFactory.hpp"
 #include "mainPipeline.hpp"
@@ -23,6 +24,7 @@ int main(int argc, char* argv[])
 		return cfg.bHelp ? EXIT_SUCCESS : EXIT_FAILURE;
 	}
 
+	Verbose::get().setEnabled(cfg.bVerbose);
 	logConfig(cfg);
 
 	// scan root (common ancestor of all scan globs)
@@ -33,6 +35,7 @@ int main(int argc, char* argv[])
 	// registry of all languages
 	languages::LanguagesFactory languagesFactory;
 	// language for the configured alias (or auto-detected)
+	Verbose::get().step("Detecting language");
 	auto* language = languagesFactory.findLanguage(cfg.language, rootScanPath);
 	if (language == nullptr)
 	{
@@ -44,6 +47,7 @@ int main(int argc, char* argv[])
 		return EXIT_FAILURE;
 	}
 	// prepare language-specific state (e.g. compiler include paths)
+	Verbose::get().step("Initializing language");
 	language->init(rootScanPath);
 
 	// files to scan for imports
@@ -64,6 +68,7 @@ int main(int argc, char* argv[])
 		importListByStatus.unresolvedImportList.size());
 
 	// map from each scanned and allowed imported file to its group path
+	Verbose::get().step("Grouping files");
 	const auto groupPathMap = getGroupPathMap(cfg, fileToScanList, importListByStatus.allowedImportList);
 	// map from each scanned file to its allowed imports
 	const auto allowedImportListMap = getAllowedImportListMap(importListByStatus.allowedImportList);
@@ -72,10 +77,12 @@ int main(int argc, char* argv[])
 		= cfg.bGroupSourceHeader ? getReferencePathMap(groupPathMap, allowedImportListMap, *language) : groupPathMap;
 
 	// allowed imports remapped to output reference paths
+	Verbose::get().step("Remapping imports");
 	const auto referenceAllowedImportList
 		= getReferenceAllowedImportPathListList(cfg, importListByStatus.allowedImportList, referencePathMap);
 
 	// scan result for serialization (D2 or JSON output)
+	Verbose::get().step("Building output");
 	Output output;
 	output.setBaseAttributes(static_cast<size_t>(argc), argv, basePath, language->getMainAlias(), cfg.algoD2);
 	output.setResolvedFileList(fileToScanList, relaxedAllowMap, referencePathMap);
@@ -84,6 +91,7 @@ int main(int argc, char* argv[])
 	output.setUnresolvedImportsAndFiles(importListByStatus.unresolvedImportList);
 	output.stripAllPath();
 
+	Verbose::get().step("Rendering output");
 	const auto jsonString = outputToJsonString(output);
 	const auto d2String = outputToD2String(output, D2_TEMPLATE);
 	writeOutput(cfg, jsonString, d2String);
