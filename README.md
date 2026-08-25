@@ -15,6 +15,8 @@ You can declare which modules may depend on which others. Every import is then c
 - Group files (`-g`), merge source/header pairs (`--group-source-header`), same-folder links (`--brother-links`)
 - Colored D2 edges for allowed, forbidden, and unresolved dependencies
 
+Planned work: [FEATURE_PLANNED.md](FEATURE_PLANNED.md).
+
 ## Examples
 
 All examples use the `sample/` tree and write under `result/`. Flags are case-insensitive (`-E` is the same as `-e`). On Windows use `DepScan.exe`.
