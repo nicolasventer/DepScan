@@ -84,7 +84,8 @@ int main(int argc, char* argv[])
 	// scan result for serialization (D2 or JSON output)
 	Verbose::get().step("Building output");
 	Output output;
-	output.setBaseAttributes(static_cast<size_t>(argc), argv, basePath, language->getMainAlias(), cfg.algoD2);
+	output.setBaseAttributes(
+		static_cast<size_t>(argc), argv, basePath, language->getMainAlias(), cfg.algoD2, language->getComment());
 	output.setResolvedFileList(fileToScanList, relaxedAllowMap, referencePathMap);
 	output.setAllowedImports(referenceAllowedImportList);
 	output.setForbiddenImports(importListByStatus.forbiddenImportList, relaxedAllowMap);

@@ -100,6 +100,7 @@ void Config::usage(const char* prog)
 			  << "\n"
 			  << "Resolution:\n"
 			  << "  -i <path>                   Add include path for resolution (folder or file); may be repeated\n"
+			  << "  For C++, auto use of compile_commands.json include path for resolution\n"
 			  << "  -a, --allowed <from>:<to_1>,<to_2>,...\n"
 			  << "    Specify that <from> may include <to_1>, <to_2>, ...; <from> and <to_i> are globs; may be repeated\n"
 			  << "\n"

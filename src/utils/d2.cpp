@@ -137,6 +137,7 @@ namespace utils::d2
 				{"basePath", output.basePath.string()},
 				{"detectedLanguage", output.detectedLanguage},
 				{"algoD2", output.algoD2},
+				{"comment", output.comment},
 				{"hasUnspecified", hasUnspecified},
 				{"groupPathList", pathListToNode(output.groupPathList)},
 				{"unspecifiedFileList", pathListToNode(output.unspecifiedFileList)},

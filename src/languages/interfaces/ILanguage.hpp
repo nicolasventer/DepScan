@@ -30,6 +30,13 @@ namespace languages::interfaces
 		// prepare language state from the scan root (e.g. query compiler include paths)
 		virtual void init(const std::filesystem::path& rootScanPath) = 0;
 
+		// extra include paths for this file; empty when none were loaded
+		[[nodiscard]] virtual std::vector<std::filesystem::path> getAdditionalResolutionIncludePathList(
+			const std::filesystem::path& filePath) const = 0;
+
+		// note added to the scan output; empty when the language has nothing to add
+		[[nodiscard]] virtual std::string getComment() const = 0;
+
 		// true when the file should be scanned for imports
 		[[nodiscard]] virtual bool isLanguageFile(const std::filesystem::path& filePath) const = 0;
 

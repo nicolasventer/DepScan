@@ -10,7 +10,7 @@ You can declare which modules may depend on which others. Every import is then c
 
 - **C/C++** and **TypeScript/JavaScript** — language is auto-detected (`--lang auto`)
 - Scan files, directories, or globs (`*`, `**`, `?`); exclude paths and force-include exceptions (`-E !<glob>`)
-- Resolve includes via `-I` (C/C++); resolve TS/JS via `tsconfig.json` aliases and `package.json` exports
+- Resolve includes via `-I` (C/C++) and, for C++, per-file `-I` from a discovered `compile_commands.json`; resolve TS/JS via `tsconfig.json` aliases and `package.json` exports
 - Allowed-import rules (`-A from:to_1,to_2`) mark everything else as forbidden
 - Group files (`-g`), merge source/header pairs (`--group-source-header`), same-folder links (`--brother-links`)
 - Colored D2 edges for allowed, forbidden, and unresolved dependencies
@@ -659,6 +659,7 @@ Quote glob patterns so the shell does not expand them (on Windows, always single
 | `-A`, `--allowed <from>:<to_1>,<to_2>` | `<from>` may import the `<to>` globs (repeatable) |
 
 - **Include paths** (`-I`): used to resolve `#include "..."` / `#include <...>` (and extra roots for other languages). Quoted C/C++ includes are also tried relative to the importing file.
+- **compile_commands.json** (C++ only): searched beside the scan root, in `build/`, and in the parent. Each file uses the `-I` paths from its compile command before the global `-I` list. The output note is `<path> used` when that file is found.
 - **Allowed** (`-A`): files matching `<from>` may only import files matching the `<to>` globs. Other resolved imports become forbidden.
 
 **Output**

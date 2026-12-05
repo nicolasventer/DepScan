@@ -2,7 +2,7 @@
 
 ## TODO
 
-- [ ] `compile_commands.json`
+- [x] `compile_commands.json`
 - [ ] auto split — big project → small chunks
 
 ### GUI to create config

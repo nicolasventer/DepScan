@@ -50,6 +50,7 @@ template <> void toJson(MutValueWrapper& value, const Output& output)
 	value.set("basePath", output.basePath);
 	value.set("detectedLanguage", output.detectedLanguage);
 	value.set("algoD2", output.algoD2);
+	value.set("comment", output.comment);
 	value.set("groupPathList", output.groupPathList);
 	value.set("unspecifiedFileList", output.unspecifiedFileList);
 	value.set("unresolvedFileList", output.unresolvedFileList);
@@ -66,6 +67,7 @@ template <> Output fromJson(const ValueWrapper& value)
 		.basePath = value["basePath"],
 		.detectedLanguage = value["detectedLanguage"],
 		.algoD2 = value["algoD2"],
+		.comment = value["comment"],
 		.groupPathList = value["groupPathList"],
 		.unspecifiedFileList = value["unspecifiedFileList"],
 		.unresolvedFileList = value["unresolvedFileList"],

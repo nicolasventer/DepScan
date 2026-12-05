@@ -23,6 +23,11 @@ namespace languages::impl::ts
 
 		void init(const std::filesystem::path& rootScanPath) override;
 
+		[[nodiscard]] std::vector<std::filesystem::path> getAdditionalResolutionIncludePathList(
+			const std::filesystem::path& filePath) const override;
+
+		[[nodiscard]] std::string getComment() const override;
+
 		[[nodiscard]] bool isLanguageFile(const std::filesystem::path& filePath) const override;
 
 		[[nodiscard]] std::vector<std::string> getImportList(const std::filesystem::path& filePath) const override;

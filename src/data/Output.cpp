@@ -26,12 +26,14 @@ void Output::setBaseAttributes(size_t argc,
 	char* const argv[],
 	const std::filesystem::path& basePathToSet,
 	const std::string& detectedLanguageToSet,
-	const std::string& algoD2ToSet)
+	const std::string& algoD2ToSet,
+	const std::string& commentToSet)
 {
 	commandLine.assign(argv, argv + argc);
 	basePath = basePathToSet;
 	detectedLanguage = detectedLanguageToSet;
 	algoD2 = algoD2ToSet;
+	comment = commentToSet;
 }
 
 void Output::setResolvedFileList(const std::vector<std::filesystem::path>& fileToScanList,

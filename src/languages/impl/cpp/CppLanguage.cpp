@@ -3,6 +3,7 @@
 #include "utils/container.hpp"
 #include "utils/file.hpp"
 #include "utils/str.hpp"
+#include "yyjsonWrap/yyjsonWrap.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdio>
@@ -15,12 +16,32 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
 #define popen  _popen  // NOLINT -- need for popen and pclose
 #define pclose _pclose // NOLINT -- need for popen and pclose
 #endif
+
+// one compile_commands.json entry
+struct CompileCommandEntry
+{
+	std::string directory;
+	std::string command;
+	std::vector<std::string> arguments;
+	std::string file;
+};
+
+template <> CompileCommandEntry fromJson(const ValueWrapper& value)
+{
+	CompileCommandEntry entry;
+	if (value.hasKey("directory")) entry.directory = static_cast<std::string>(value["directory"]);
+	if (value.hasKey("command")) entry.command = static_cast<std::string>(value["command"]);
+	if (value.hasKey("arguments")) entry.arguments = static_cast<std::vector<std::string>>(value["arguments"]);
+	if (value.hasKey("file")) entry.file = static_cast<std::string>(value["file"]);
+	return entry;
+}
 
 namespace languages::impl::cpp
 {
@@ -92,8 +113,137 @@ namespace languages::impl::cpp
 
 	std::string CppLanguage::getMainAlias() const { return "cpp"; }
 
-	void CppLanguage::init(const std::filesystem::path& /* rootScanPath */)
+	std::filesystem::path CppLanguage::findCompileCommandsPath(const std::filesystem::path& rootScanPath)
 	{
+		namespace fs = std::filesystem;
+		const fs::path root = fs::absolute(rootScanPath);
+		std::vector<fs::path> candidateList = {root / "compile_commands.json", root / "build" / "compile_commands.json"};
+		const auto parentPath = root.parent_path();
+		// parent of the scan root, but not when root is already a filesystem root
+		if (!parentPath.empty() && parentPath != root)
+		{
+			candidateList.push_back(parentPath / "compile_commands.json");
+			candidateList.push_back(parentPath / "build" / "compile_commands.json");
+		}
+		std::error_code ec;
+		for (const auto& candidate : candidateList)
+			if (fs::is_regular_file(candidate, ec) && !ec) return candidate;
+		return {};
+	}
+
+	void CppLanguage::loadCompileCommands(const std::filesystem::path& rootScanPath)
+	{
+		namespace fs = std::filesystem;
+		const auto foundCompileCommandsPath = findCompileCommandsPath(rootScanPath);
+		if (foundCompileCommandsPath.empty()) return;
+
+		std::string content;
+		if (!utils::file::tryReadFile(foundCompileCommandsPath, content))
+		{
+			LOG_ERROR("Failed to read compile_commands.json:", foundCompileCommandsPath.string());
+			return;
+		}
+		DocWrapper doc(content);
+		if (doc.doc == nullptr)
+		{
+			LOG_ERROR("Failed to parse compile_commands.json:", foundCompileCommandsPath.string());
+			return;
+		}
+
+		ValueWrapper root = doc;
+		// compilation database is a JSON array of command objects
+		if (root.val_ == nullptr || !yyjson_is_arr(root.val_))
+		{
+			LOG_ERROR("compile_commands.json is not an array:", foundCompileCommandsPath.string());
+			return;
+		}
+		// split a command on whitespace; double quotes group a token; backslashes stay literal
+		auto splitCommand = [](std::string_view command)
+		{
+			std::vector<std::string> tokenList;
+			std::string current;
+			bool bInQuote = false;
+			for (const char c : command)
+			{
+				if (c == '"')
+				{
+					bInQuote = !bInQuote;
+					continue;
+				}
+				if (!bInQuote && (c == ' ' || c == '\t' || c == '\n' || c == '\r'))
+				{
+					if (!current.empty())
+					{
+						tokenList.push_back(current);
+						current.clear();
+					}
+					continue;
+				}
+				current.push_back(c);
+			}
+			if (!current.empty()) tokenList.push_back(current);
+			return tokenList;
+		};
+
+		const std::vector<CompileCommandEntry> entryList = root;
+		for (const auto& entry : entryList)
+		{
+			if (entry.file.empty()) continue;
+			const fs::path directory = entry.directory.empty() ? fs::current_path() : fs::path(entry.directory);
+			fs::path filePath(entry.file);
+			// a relative file is relative to the entry directory
+			if (!filePath.is_absolute()) filePath = directory / filePath;
+			filePath = fs::absolute(filePath).lexically_normal();
+			if (additionalResolutionIncludePathListMap.contains(filePath)) continue;
+
+			// prefer arguments; otherwise split the shell command
+			const auto argList = entry.arguments.empty() ? splitCommand(entry.command) : entry.arguments;
+
+			std::vector<fs::path> includePathList;
+			for (size_t argIndex = 0; argIndex < argList.size(); ++argIndex)
+			{
+				const auto& arg = argList[argIndex];
+				std::string include;
+				if (arg == "-I")
+				{
+					if (argIndex + 1 >= argList.size()) continue;
+					include = argList[++argIndex];
+				}
+				else if (arg.starts_with("-I") && arg.size() > 2)
+					include = arg.substr(2);
+				else
+					continue;
+				if (include.empty()) continue;
+				fs::path includePath(include);
+				// a relative -I path is relative to the entry directory
+				if (!includePath.is_absolute()) includePath = directory / includePath;
+				includePathList.push_back(fs::absolute(includePath).lexically_normal());
+			}
+			additionalResolutionIncludePathListMap.emplace(filePath, std::move(includePathList));
+		}
+		this->compileCommandsPath = fs::absolute(foundCompileCommandsPath).lexically_normal();
+		LOG_INFO("compile_commands.json:", this->compileCommandsPath.string());
+	}
+
+	std::vector<std::filesystem::path> CppLanguage::getAdditionalResolutionIncludePathList(
+		const std::filesystem::path& filePath) const
+	{
+		const auto key = std::filesystem::absolute(filePath).lexically_normal();
+		const auto it = additionalResolutionIncludePathListMap.find(key);
+		if (it == additionalResolutionIncludePathListMap.end()) return {};
+		return it->second;
+	}
+
+	std::string CppLanguage::getComment() const
+	{
+		if (compileCommandsPath.empty()) return {};
+		return compileCommandsPath.generic_string() + " used";
+	}
+
+	void CppLanguage::init(const std::filesystem::path& rootScanPath)
+	{
+		// per-file -I from compile_commands.json, independent of the compiler query below
+		loadCompileCommands(rootScanPath);
 		// retrieve all folders where standard-library headers should be found (g++)
 		namespace fs = std::filesystem;
 

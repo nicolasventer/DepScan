@@ -152,19 +152,23 @@ std::vector<ImportStatus> getImportStatusList(
 				continue;
 			}
 
-			// try each -i resolution include path
+			// try per-file include paths first, then each -i resolution include path
 			bool bResolved = false;
-			for (const auto& resolutionIncludePath : cfg.resolutionIncludePathList)
+			const auto additionalResolutionIncludePathList = language.getAdditionalResolutionIncludePathList(filePath);
+			for (const auto& resolutionIncludePathList : {additionalResolutionIncludePathList, cfg.resolutionIncludePathList})
 			{
-				if (language.resolveImport(resolutionIncludePath, import, resolvedPath))
+				for (const auto& resolutionIncludePath : resolutionIncludePathList)
 				{
-					importStatusList.push_back(
-						{.filePath = filePath, .resolution = ResolvedImport{.resolvedPath = resolvedPath}});
-					bResolved = true;
-					break;
+					if (language.resolveImport(resolutionIncludePath, import, resolvedPath))
+					{
+						importStatusList.push_back(
+							{.filePath = filePath, .resolution = ResolvedImport{.resolvedPath = resolvedPath}});
+						bResolved = true;
+						break;
+					}
 				}
+				if (bResolved) continue;
 			}
-			if (bResolved) continue;
 
 			// record as unresolved with a best-guess path
 			importStatusList.push_back({.filePath = filePath,

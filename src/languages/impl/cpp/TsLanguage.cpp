@@ -464,6 +464,14 @@ namespace languages::impl::ts
 
 	std::string TsLanguage::getMainAlias() const { return "ts"; }
 
+	std::vector<std::filesystem::path> TsLanguage::getAdditionalResolutionIncludePathList(
+		const std::filesystem::path& /* filePath */) const
+	{
+		return {};
+	}
+
+	std::string TsLanguage::getComment() const { return {}; }
+
 	void TsLanguage::init(const std::filesystem::path& rootScanPath)
 	{
 		const auto projectPath = detail::findProjectRoot(rootScanPath);

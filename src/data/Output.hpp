@@ -28,6 +28,8 @@ struct Output
 	std::string detectedLanguage;
 	// D2 layout algorithm: dagre, elk, or tala
 	std::string algoD2;
+	// note supplied by the language; empty when it has nothing to add
+	std::string comment;
 
 	// === FILE LIST ===
 
@@ -53,7 +55,8 @@ struct Output
 		char* const argv[],
 		const std::filesystem::path& basePathToSet,
 		const std::string& detectedLanguageToSet,
-		const std::string& algoD2ToSet);
+		const std::string& algoD2ToSet,
+		const std::string& commentToSet);
 
 	void setResolvedFileList(const std::vector<std::filesystem::path>& fileToScanList,
 		const RelaxedAllowMap& relaxedAllowMap,
