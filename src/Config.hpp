@@ -1,7 +1,7 @@
 #pragma once
 
+#include "jwrap/jwrap.hpp"
 #include "RelaxedAllowMap.hpp"
-#include "yyjsonWrap/yyjsonWrap.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <map>
@@ -71,6 +71,20 @@ private:
 	// true when the path matches a scan glob
 	[[nodiscard]] bool isFileIncluded(const std::filesystem::path& filePath) const;
 };
-
-template <> void toJson(MutValueWrapper& value, const Config& config);
-template <> Config fromJson(const ValueWrapper& value);
+JW_JSON_OBJECT(Config,
+	scanGlobList,
+	excludeScanGlobList,
+	forceIncludeScanGlobList,
+	resolutionIncludePathList,
+	allowImportListMap,
+	groupGlobList,
+	outputPathList,
+	language,
+	algoD2,
+	bKeepStdInOutput,
+	bUseJsonForStdOutput,
+	bBrotherLinks,
+	bGroupSourceHeader,
+	bExcludeUnresolved,
+	bVerbose,
+	bHelp)

@@ -43,10 +43,9 @@ set(APP_SOURCES
   src/RelaxedAllowMap.cpp
   src/utils/d2.cpp
   src/utils/file.cpp
-  src/utils/json.cpp
   src/utils/special.cpp
   src/utils/str.cpp
-  include/yyjsonWrap/yyjson/yyjson.c
+  include/jwrap/jwrap/yyjson/yyjson.c
 )
 
 # -------------------------------
@@ -70,6 +69,7 @@ target_include_directories(DepScan
   PUBLIC
   src
   include
+  include/jwrap
 )
 
 # Link executable to warning flags

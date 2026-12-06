@@ -1,9 +1,9 @@
 #include "CppLanguage.hpp"
+#include "jwrap/jwrap.hpp"
 #include "languages/detection.hpp"
 #include "utils/container.hpp"
 #include "utils/file.hpp"
 #include "utils/str.hpp"
-#include "yyjsonWrap/yyjsonWrap.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdio>
@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <stdio.h> // NOLINT -- need for popen and pclose
 #include <string>
@@ -27,21 +28,12 @@
 // one compile_commands.json entry
 struct CompileCommandEntry
 {
-	std::string directory;
-	std::string command;
-	std::vector<std::string> arguments;
-	std::string file;
+	std::optional<std::string> directory;
+	std::optional<std::string> command;
+	std::optional<std::vector<std::string>> arguments;
+	std::optional<std::string> file;
 };
-
-template <> CompileCommandEntry fromJson(const ValueWrapper& value)
-{
-	CompileCommandEntry entry;
-	if (value.hasKey("directory")) entry.directory = static_cast<std::string>(value["directory"]);
-	if (value.hasKey("command")) entry.command = static_cast<std::string>(value["command"]);
-	if (value.hasKey("arguments")) entry.arguments = static_cast<std::vector<std::string>>(value["arguments"]);
-	if (value.hasKey("file")) entry.file = static_cast<std::string>(value["file"]);
-	return entry;
-}
+JW_JSON_OBJECT(CompileCommandEntry, directory, command, arguments, file)
 
 namespace languages::impl::cpp
 {
@@ -143,16 +135,19 @@ namespace languages::impl::cpp
 			LOG_ERROR("Failed to read compile_commands.json:", foundCompileCommandsPath.string());
 			return;
 		}
-		DocWrapper doc(content);
-		if (doc.doc == nullptr)
+		jw::Value root;
+		try
+		{
+			root = jw::parse(content);
+		}
+		catch (const jw::parse_error&)
 		{
 			LOG_ERROR("Failed to parse compile_commands.json:", foundCompileCommandsPath.string());
 			return;
 		}
 
-		ValueWrapper root = doc;
 		// compilation database is a JSON array of command objects
-		if (root.val_ == nullptr || !yyjson_is_arr(root.val_))
+		if (!root.is_array())
 		{
 			LOG_ERROR("compile_commands.json is not an array:", foundCompileCommandsPath.string());
 			return;
@@ -185,19 +180,31 @@ namespace languages::impl::cpp
 			return tokenList;
 		};
 
-		const std::vector<CompileCommandEntry> entryList = root;
+		std::vector<CompileCommandEntry> entryList;
+		try
+		{
+			entryList = jw::from_json<std::vector<CompileCommandEntry>>(root);
+		}
+		catch (const jw::error&)
+		{
+			LOG_ERROR("Failed to read compile_commands.json:", foundCompileCommandsPath.string());
+			return;
+		}
 		for (const auto& entry : entryList)
 		{
-			if (entry.file.empty()) continue;
-			const fs::path directory = entry.directory.empty() ? fs::current_path() : fs::path(entry.directory);
-			fs::path filePath(entry.file);
+			if (!entry.file || entry.file->empty()) continue;
+			const fs::path directory
+				= !entry.directory || entry.directory->empty() ? fs::current_path() : fs::path(*entry.directory);
+			fs::path filePath(*entry.file);
 			// a relative file is relative to the entry directory
 			if (!filePath.is_absolute()) filePath = directory / filePath;
 			filePath = fs::absolute(filePath).lexically_normal();
 			if (additionalResolutionIncludePathListMap.contains(filePath)) continue;
 
 			// prefer arguments; otherwise split the shell command
-			const auto argList = entry.arguments.empty() ? splitCommand(entry.command) : entry.arguments;
+			const std::vector<std::string> argList = entry.arguments && !entry.arguments->empty()
+				? *entry.arguments
+				: splitCommand(entry.command.value_or(""));
 
 			std::vector<fs::path> includePathList;
 			for (size_t argIndex = 0; argIndex < argList.size(); ++argIndex)

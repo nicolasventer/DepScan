@@ -7,10 +7,11 @@
 #include "data/ImportEntry.hpp"
 #include "data/ImportListByStatus.hpp"
 #include "data/ImportStatus.hpp"
+#include "data/Output.hpp"
+#include "jwrap/jwrap.hpp"
 #include "languages/interfaces/ILanguage.hpp"
 #include "utils/d2.hpp"
 #include "utils/file.hpp"
-#include "utils/json.hpp" // IWYU pragma: keep
 #include "utils/str.hpp"
 #include <assert/assert.h>
 #include <cstddef>
@@ -24,7 +25,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-#include <yyjsonWrap/yyjsonWrap.hpp>
 
 namespace fs = std::filesystem;
 
@@ -51,10 +51,11 @@ namespace detail
 
 void logConfig(const Config& cfg)
 {
-	MutDocWrapper doc;
-	MutValueWrapper root = doc;
-	root = cfg;
-	LOG_DEBUG("Config:", root.toString(EPrettyPrint::Pretty));
+#if LOG_LEVEL <= DEBUG
+	LOG_DEBUG("Config:", jw::stringify(jw::to_value(cfg), true));
+#else
+	(void)cfg;
+#endif
 }
 
 [[nodiscard]] std::filesystem::path computeRootPath(const Config& cfg)
@@ -304,13 +305,7 @@ std::vector<FileImportPathList> getReferenceAllowedImportPathListList(const Conf
 	return referenceAllowedImportList;
 }
 
-std::string outputToJsonString(const Output& output)
-{
-	MutDocWrapper doc;
-	MutValueWrapper root = doc;
-	root = output;
-	return root.toString(EPrettyPrint::Pretty);
-}
+std::string outputToJsonString(const Output& output) { return jw::stringify(jw::to_value(output), true); }
 
 std::string outputToD2String(const Output& output, const std::string& d2Template)
 {

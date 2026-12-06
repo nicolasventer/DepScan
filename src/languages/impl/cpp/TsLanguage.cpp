@@ -1,9 +1,8 @@
 #include "TsLanguage.hpp"
+#include "jwrap/jwrap.hpp"
 #include "languages/detection.hpp"
 #include "utils/file.hpp"
 #include "utils/str.hpp"
-#include "yyjsonWrap/yyjson/yyjson.h"
-#include "yyjsonWrap/yyjsonWrap.hpp"
 #include <array>
 #include <cctype>
 #include <cstddef>
@@ -273,15 +272,15 @@ namespace languages::impl::ts
 			return importList;
 		}
 
-		static std::optional<std::string> getExportTargetString(const ValueWrapper& val)
+		static std::optional<std::string> getExportTargetString(const jw::Value& val)
 		{
-			if (yyjson_get_type(val.val_) == YYJSON_TYPE_STR) return static_cast<std::string>(val);
-			if (yyjson_get_type(val.val_) != YYJSON_TYPE_OBJ) return std::nullopt;
+			if (val.is_string()) return val.get<std::string>();
+			if (!val.is_object()) return std::nullopt;
 
 			static constexpr std::array<const char*, 4> CONDITION_KEYS = {"default", "import", "require", "node"};
 			for (const char* key : CONDITION_KEYS)
 			{
-				if (!val.hasKey(key)) continue;
+				if (!val.has_key(key)) continue;
 				if (const auto target = getExportTargetString(val[key])) return target;
 			}
 			return std::nullopt;
@@ -296,11 +295,20 @@ namespace languages::impl::ts
 			std::string content;
 			if (!utils::file::tryReadFile(packageJsonPath, content)) return false;
 
-			DocWrapper doc(content);
-			ValueWrapper val(doc);
-			if (val.hasKey("exports") && val["exports"].hasKey(exportKey.c_str()))
+			jw::Value val;
+			try
 			{
-				if (const auto target = getExportTargetString(val["exports"][exportKey.c_str()]))
+				val = jw::parse(content);
+			}
+			catch (const jw::parse_error&)
+			{
+				LOG_ERROR("Failed to parse package.json:", packageJsonPath.string());
+				return false;
+			}
+
+			if (val.has_key("exports") && val["exports"].has_key(exportKey))
+			{
+				if (const auto target = getExportTargetString(val["exports"][exportKey]))
 				{
 					const auto candidatePath = (packageDir / *target).lexically_normal();
 					if (std::filesystem::exists(candidatePath) && std::filesystem::is_regular_file(candidatePath))
@@ -311,9 +319,9 @@ namespace languages::impl::ts
 				}
 			}
 
-			if (exportKey == "." && val.hasKey("main"))
+			if (exportKey == "." && val.has_key("main") && val["main"].is_string())
 			{
-				const auto candidatePath = (packageDir / static_cast<std::string>(val["main"])).lexically_normal();
+				const auto candidatePath = (packageDir / val["main"].get<std::string>()).lexically_normal();
 				if (std::filesystem::exists(candidatePath) && std::filesystem::is_regular_file(candidatePath))
 				{
 					outResolvedPath = candidatePath;
@@ -477,14 +485,31 @@ namespace languages::impl::ts
 		const auto projectPath = detail::findProjectRoot(rootScanPath);
 		nodeModulesPath = projectPath / "node_modules";
 		std::string content;
-		if (!utils::file::tryReadFile(projectPath / "tsconfig.json", content)) return;
-		DocWrapper doc(content, EReadFlag::AllowCommentsAndTrailingCommas);
-		ValueWrapper val(doc);
-		if (!val.hasKey("compilerOptions")) return;
-		const auto& compilerOptions = val["compilerOptions"];
-		if (!compilerOptions.hasKey("paths")) return;
-		const auto paths = compilerOptions["paths"];
-		std::map<std::string, std::vector<std::string>> relativePathListMap = paths;
+		const auto tsconfigPath = projectPath / "tsconfig.json";
+		if (!utils::file::tryReadFile(tsconfigPath, content)) return;
+		jw::Value val;
+		try
+		{
+			val = jw::parse(content, jw::e_read_flag::allow_comments_and_trailing_commas);
+		}
+		catch (const jw::parse_error&)
+		{
+			LOG_ERROR("Failed to parse tsconfig.json:", tsconfigPath.string());
+			return;
+		}
+		if (!val.has_key("compilerOptions")) return;
+		const auto compilerOptions = val["compilerOptions"];
+		if (!compilerOptions.has_key("paths")) return;
+		std::map<std::string, std::vector<std::string>> relativePathListMap;
+		try
+		{
+			relativePathListMap = compilerOptions.get<std::map<std::string, std::vector<std::string>>>("paths");
+		}
+		catch (const jw::error&)
+		{
+			LOG_ERROR("Failed to read tsconfig.json paths:", tsconfigPath.string());
+			return;
+		}
 		for (const auto& [key, value] : relativePathListMap)
 		{
 			std::string_view keyView = key;

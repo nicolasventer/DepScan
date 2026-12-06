@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FileImportPathList.hpp"
+#include "jwrap/jwrap.hpp"
 #include "RelaxedAllowMap.hpp"
 #include <cstddef>
 #include <filesystem>
@@ -14,6 +15,7 @@ struct AllowImportGroup
 	// allowed imports for the allow group
 	std::vector<std::filesystem::path> allowedImportPathList;
 };
+JW_JSON_OBJECT(AllowImportGroup, allowGroup, allowedImportPathList)
 
 // output data
 struct Output
@@ -71,3 +73,16 @@ struct Output
 
 	void stripAllPath();
 };
+JW_JSON_OBJECT(Output,
+	commandLine,
+	basePath,
+	detectedLanguage,
+	algoD2,
+	comment,
+	groupPathList,
+	unspecifiedFileList,
+	unresolvedFileList,
+	referenceAllowedImportPathListList,
+	forbiddenImportPathListList,
+	forbiddenToAllowImportGroupMap,
+	unresolvedImportPathListList)

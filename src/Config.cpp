@@ -1,9 +1,7 @@
 #include "Config.hpp"
 #include "GlobMatcher.hpp"
 #include "RelaxedAllowMap.hpp"
-#include "utils/json.hpp" // IWYU pragma: keep
 #include "utils/str.hpp"
-#include "yyjsonWrap/yyjsonWrap.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <iostream>
@@ -171,43 +169,3 @@ bool Config::isFileExcluded(const std::filesystem::path& filePath) const
 		if (GlobMatcher(excludeScanGlob).match(filePath)) return true;
 	return false;
 }
-
-template <> void toJson(MutValueWrapper& value, const Config& config)
-{
-	value.set("scanGlobList", config.scanGlobList);
-	value.set("excludeScanGlobList", config.excludeScanGlobList);
-	value.set("forceIncludeScanGlobList", config.forceIncludeScanGlobList);
-	value.set("resolutionIncludePathList", config.resolutionIncludePathList);
-	value.set("allowImportListMap", config.allowImportListMap);
-	value.set("groupGlobList", config.groupGlobList);
-	value.set("outputPathList", config.outputPathList);
-	value.set("language", config.language);
-	value.set("algoD2", config.algoD2);
-	value.set("bKeepStdInOutput", config.bKeepStdInOutput);
-	value.set("bUseJsonForStdOutput", config.bUseJsonForStdOutput);
-	value.set("bBrotherLinks", config.bBrotherLinks);
-	value.set("bGroupSourceHeader", config.bGroupSourceHeader);
-	value.set("bExcludeUnresolved", config.bExcludeUnresolved);
-	value.set("bVerbose", config.bVerbose);
-	value.set("bHelp", config.bHelp);
-}
-
-template <> Config fromJson(const ValueWrapper& value)
-{
-	return {.scanGlobList = value["scanGlobList"],
-		.excludeScanGlobList = value["excludeScanGlobList"],
-		.forceIncludeScanGlobList = value["forceIncludeScanGlobList"],
-		.resolutionIncludePathList = value["resolutionIncludePathList"],
-		.allowImportListMap = value["allowImportListMap"],
-		.groupGlobList = value["groupGlobList"],
-		.outputPathList = value["outputPathList"],
-		.language = value["language"],
-		.algoD2 = value["algoD2"],
-		.bKeepStdInOutput = value["bKeepStdInOutput"],
-		.bUseJsonForStdOutput = value["bUseJsonForStdOutput"],
-		.bBrotherLinks = value["bBrotherLinks"],
-		.bGroupSourceHeader = value["bGroupSourceHeader"],
-		.bExcludeUnresolved = value["bExcludeUnresolved"],
-		.bVerbose = value["bVerbose"],
-		.bHelp = value["bHelp"]};
-};
