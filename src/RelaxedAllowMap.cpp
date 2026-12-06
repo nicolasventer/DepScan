@@ -2,7 +2,6 @@
 #include "GlobMatcher.hpp"
 #include <filesystem>
 #include <map>
-#include <vector>
 
 bool RelaxedAllowMap::isEmpty() const { return allowImportListMap.empty(); }
 
